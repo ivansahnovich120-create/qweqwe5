@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roguelike RPG Прототип</title>
+    <!-- Tailwind CSS CDN для стилизации -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Установка шрифта Inter по умолчанию */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a1a; /* Очень темный, почти черный фон */
+        }
+        /* Общая стилизация кнопок меню для эффекта глубины */
+        .menu-btn {
+            background-color: #4a4a4a; /* Темно-серый фон */
+            transition: all 0.2s ease;
+        }
+        .menu-btn:hover:not(:disabled) {
+            background-color: #5a5a5a; /* Более светлый серый при наведении */
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(74, 74, 74, 0.4); /* Серая тень */
+        }
+        .menu-btn:active:not(:disabled) {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+        /* Стиль для неактивной кнопки */
+        .menu-btn:disabled {
+            background-color: #333333;
+            color: #777777;
+            cursor: not-allowed;
+        }
+        /* Настраиваем контейнер приложения для лучшего соответствия экрану */
+        #app {
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #stats-screen {
+            height: 95vh; /* Занимаем почти всю высоту */
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 flex items-center justify-center">
+
+    <div id="app" class="w-full max-w-md">
+
+        <!-- ГЛАВНОЕ МЕНЮ (Изначально видимое) -->
+        <div id="main-menu" class="bg-gray-800 p-8 rounded-xl shadow-2xl transition-opacity duration-500">
+            <h1 class="text-4xl font-extrabold text-center text-white mb-10 tracking-wider text-gray-300">
+                ROGUEWISH
+            </h1>
+            <div class="space-y-4">
+                <button id="btn-new-game" class="menu-btn w-full text-white font-bold py-4 rounded-lg shadow-lg shadow-gray-500/50">
+                    Новая игра
+                </button>
+                <button id="btn-continue" class="menu-btn w-full text-white font-bold py-4 rounded-lg" disabled>
+                    Продолжить (пока недоступно)
+                </button>
+                <button id="btn-settings" class="menu-btn w-full text-white font-bold py-4 rounded-lg" disabled>
+                    Настройки (пока недоступно)
+                </button>
+            </div>
+        </div>
+
+        <!-- ЭКРАН ИГРЫ (Изначально скрытый) -->
+        <!-- flex flex-col для разделения на вьюпорт и панель -->
+        <div id="stats-screen" class="bg-gray-800 p-3 rounded-xl shadow-2xl transition-opacity duration-500 hidden flex flex-col">
+            
+            <!-- 1. ИГРОВОЙ ВЬЮПОРТ (примерно 2/3) -->
+            <div id="game-viewport" class="relative flex-grow bg-black/50 rounded-lg shadow-inner border-2 border-gray-600/50 mb-3 p-4">
+                <h2 class="text-xl font-bold text-center text-white mb-4">Текущая Локация: Лесной Проход</h2>
+                <p class="text-gray-400 text-center">Ожидание врага...</p>
+
+                <!-- Кнопка возврата в меню (слева вверху) -->
+                <button id="btn-back-to-menu" class="absolute top-2 left-2 bg-gray-600 hover:bg-gray-700 text-white font-bold py-1 px-3 rounded-lg text-sm transition duration-200 z-10">
+                    Меню
+                </button>
+            </div>
+
+            <!-- 2. ПАНЕЛЬ УПРАВЛЕНИЯ (примерно 1/3) -->
+            <div id="control-panel" class="h-auto flex flex-col space-y-3 pt-3 border-t border-gray-600/50">
+                
+                <!-- 1. Шкала Здоровья (полная ширина) -->
+                <div id="hp-bar-container">
+                    <!-- Здесь будет полоса здоровья -->
+                </div>
+
+                <!-- Исправлено: Убраны жесткие ограничения min/max-w для лучшей адаптивности -->
+                <div class="flex gap-3 h-32">
+                    <!-- Левая колонка (Мини-статы + Подробнее) - занимает 35% ширины -->
+                    <div class="flex flex-col w-[35%]">
+                        <!-- 2. Мини-экран характеристик (без заголовка "ОСНОВНЫЕ СТАТЫ:") -->
+                        <div id="mini-stats-display" class="p-2 bg-gray-700 rounded-lg flex-grow space-y-1 text-xs text-gray-200">
+                            <!-- Мини-статы будут здесь -->
+                        </div>
+
+                        <!-- 3. Кнопка "Подробнее" (Ранее "Все Статы") -->
+                        <button id="btn-detailed-stats" class="menu-btn w-full text-white font-bold py-2 mt-2 rounded-lg text-sm transition duration-200">
+                            Подробнее
+                        </button>
+                    </div>
+
+                    <!-- Правая колонка (Инвентарь + Атака) - занимает оставшееся место -->
+                    <div class="flex flex-col flex-grow gap-3">
+                        
+                        <div class="flex gap-3">
+                            <!-- 4. Кнопка Инвентарь -->
+                            <button id="btn-inventory" class="menu-btn flex-grow text-white font-bold py-3 rounded-lg transition duration-200">
+                                Инвентарь
+                            </button>
+                        </div>
+                        
+                        <!-- 5. Кнопка Атака (занимает оставшееся место) -->
+                        <button id="btn-attack" class="flex-grow w-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-lg py-4 rounded-lg transition duration-200 shadow-lg shadow-red-500/50">
+                            Атака
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+    
+    <!-- МОДАЛЬНОЕ ОКНО ПОДРОБНЫХ ХАРАКТЕРИСТИК (Скрыто по умолчанию) -->
+    <!-- Фиксированный оверлей, закрывающий весь экран -->
+    <div id="detailed-stats-modal" class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center p-4 z-50 transition-opacity duration-500 opacity-0 hidden" onclick="closeDetailedStatsModal(event)">
+        
+        <!-- Контейнер модального окна (останавливает всплытие клика) -->
+        <!-- Уменьшен паддинг (p-4), увеличен pt-10 для заголовка. -->
+        <div class="bg-gray-700 w-full max-w-sm p-4 pt-10 rounded-xl shadow-2xl relative" onclick="event.stopPropagation()">
+            
+            <!-- Кнопка закрытия - Смещена right-4, чтобы не накладываться на полосу прокрутки -->
+            <button id="btn-close-stats-modal" class="absolute top-2 right-4 text-gray-400 hover:text-white text-3xl leading-none">
+                &times;
+            </button>
+            
+            <!-- Содержимое характеристик -->
+            <div id="detailed-stats-content" class="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+                <!-- Контент будет сгенерирован JavaScript'ом -->
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Firebase Imports for future use (Firestore, Auth) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Глобальные переменные, предоставленные средой Canvas
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        // Переменные для Firebase
+        let app, db, auth;
+        let userId = 'unknown';
+
+        // 0. Состояние игры
+        // 'menu' - главное меню, 'stats' - экран персонажа/игры
+        let gameState = 'menu'; 
+
+        // 1. Инициализация Firebase и Аутентификация
+        async function initFirebase() {
+            try {
+                if (Object.keys(firebaseConfig).length === 0) {
+                    console.error("Firebase config is missing. Data persistence will be disabled.");
+                    return;
+                }
+                
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('error'); // Установка уровня логирования
+
+                console.log("Firebase App Initialized.");
+                
+                // Аутентификация
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        console.log(`User signed in: ${userId}`);
+                        // Здесь в будущем можно будет проверять наличие сохранения для кнопки "Продолжить"
+                    } else {
+                        userId = crypto.randomUUID();
+                        console.log("User signed out, using anonymous ID.");
+                    }
+                });
+
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+            }
+        }
+
+        // 2. Объект Игрока и Игровая Логика
+        
+        const Player = {
+            maxHP: 100, 
+            currentHP: 95, // Уменьшим немного для примера
+            armor: 5, 
+            magicResistPercent: 10,
+            damage: 15, // Базовый урон
+            dodgeChance: 0,
+            spellEnhancement: 0,
+            critChance: 5,
+            critDamageMultiplier: 120, // 120%
+        };
+
+        // Объект с описаниями для всплывающих окон
+        const statDescriptions = {
+            health: "Ваше общее физическое состояние. Максимальное значение — сколько здоровья вы можете иметь, а значение в скобках — сколько осталось до смерти. Когда оно достигнет нуля, вы умрете.",
+            damage: "Базовый физический урон, который вы наносите обычными атаками. Увеличивается с ростом Силы и влияет на скорость убийства противников.",
+            armor: "Снижает входящий физический урон. Каждая единица Брони поглощает фиксированное количество урона. Эффективно против атак ближнего боя.",
+            magicResistPercent: "Процентное снижение входящего магического урона. Чем выше, тем безопаснее колдовать или сражаться с магами.",
+            dodgeChance: "Шанс полностью избежать входящей атаки. Напрямую зависит от вашей Ловкости. Полное уклонение означает, что вы не получите никакого урона.",
+            spellEnhancement: "Усиливает силу и эффективность ваших заклинаний. Ключевая характеристика для магов, увеличивает их урон и длительность эффектов.",
+            critChance: "Шанс нанести критический удар, который умножает ваш урон. Повышается от удачи и специальных предметов.",
+            critDamageMultiplier: "Множитель урона, применяемый при критическом ударе. По умолчанию 120% означает, что вы наносите 1.2x базового урона.",
+        };
+        
+        // Вспомогательная функция для форматированного отображения одной характеристики
+        // Добавлен statKey для поиска описания и сокращено пространство для значений
+        function formatStat(label, value, isPercentage = false, color = 'text-gray-300', statKey = '') {
+            const displayValue = isPercentage ? `${value}${isPercentage ? '%' : ''}` : value;
+            
+            return `
+                <div class="flex justify-between items-center p-2 bg-gray-600/50 rounded-lg">
+                    <span class="text-gray-200 font-medium flex-grow">${label}:</span>
+                    <div class="flex items-center space-x-3">
+                        <span class="${color} font-semibold min-w-[40px] text-right">${displayValue}</span>
+                        <button class="text-gray-400 hover:text-white transition duration-150 p-1 rounded-full bg-gray-600/70 w-6 h-6 flex items-center justify-center text-xs font-bold focus:outline-none focus:ring-2 focus:ring-gray-500"
+                                onclick="openStatDescription('${statKey}', event)"
+                                title="Описание характеристики">
+                            ?
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Функция для генерации полного списка характеристик для модального окна
+        function generateDetailedStatsContent() {
+            const { maxHP, currentHP, armor, magicResistPercent, damage, dodgeChance, spellEnhancement, critChance, critDamageMultiplier } = Player;
+
+            // Форматируем Здоровье как "макс (текущее)"
+            const healthValue = `${maxHP} (${currentHP})`;
+            const healthColor = currentHP > 0 ? 'text-green-400' : 'text-red-500';
+
+            let html = `
+                <h3 class="text-2xl font-bold text-white mb-4 border-b pb-2 border-gray-500">Подробные Характеристики</h3>
+                <div class="space-y-3">
+                    ${formatStat('Здоровье', healthValue, false, healthColor, 'health')}
+                    
+                    ${formatStat('Урон', damage, false, 'text-yellow-400', 'damage')}
+                    ${formatStat('Броня (Физ. Сопр.)', armor, false, 'text-cyan-400', 'armor')}
+                    ${formatStat('Маг. Сопротивление', magicResistPercent, true, 'text-pink-400', 'magicResistPercent')}
+                    ${formatStat('Шанс Уклонения', dodgeChance, true, 'text-gray-300', 'dodgeChance')}
+                    ${formatStat('Усиление Заклинаний', spellEnhancement, true, 'text-gray-300', 'spellEnhancement')}
+                    ${formatStat('Шанс Крита', critChance, true, 'text-red-400', 'critChance')}
+                    ${formatStat('Критический Урон', critDamageMultiplier, true, 'text-red-400', 'critDamageMultiplier')}
+                </div>
+            `;
+            return html;
+        }
+
+
+        // Функция для отображения текущего состояния здоровья
+        function formatHealth(current, max) {
+            const percentage = Math.max(0, (current / max) * 100);
+            let color = 'bg-green-500';
+            if (percentage < 50) color = 'bg-yellow-500';
+            if (percentage < 20) color = 'bg-red-500';
+            
+            return `
+                <div class="p-2 bg-red-900/50 rounded-lg">
+                    <span class="text-red-300 font-medium block mb-1 text-sm">ЗДОРОВЬЕ: ${current}/${max}</span>
+                    <div class="h-4 rounded-full bg-gray-500 overflow-hidden">
+                        <div class="h-full ${color} transition-all duration-500 ease-out" style="width: ${percentage}%;"></div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Функция для отображения мини-характеристик на панели управления
+        function updateMiniStatsDisplay() {
+            const displayElement = document.getElementById('mini-stats-display');
+            if (!displayElement) return;
+
+            // *** ИЗМЕНЕНИЕ ЗДЕСЬ: Заменено magicResistPercent на critDamageMultiplier ***
+            const { damage, armor, critDamageMultiplier } = Player;
+
+            let htmlContent = `
+                <div class="flex justify-between text-yellow-300 text-sm"><span>Урон:</span><span>${damage}</span></div>
+                <div class="flex justify-between text-cyan-300 text-sm"><span>Броня:</span><span>${armor}</span></div>
+                <div class="flex justify-between text-red-400 text-sm"><span>Крит. Урон:</span><span>${critDamageMultiplier}%</span></div>
+            `;
+            // *************************************************************************
+            
+            displayElement.innerHTML = htmlContent;
+        }
+
+
+        // Функция, которая обновляет ВСЕ отображение характеристик на экране (HP + Мини-статы)
+        function updateStatsDisplay() {
+            
+            // 1. Обновляем полосу здоровья (#hp-bar-container)
+            const hpContainer = document.getElementById('hp-bar-container');
+            if (hpContainer) {
+                 hpContainer.innerHTML = formatHealth(Player.currentHP, Player.maxHP);
+            }
+
+            // 2. Обновляем мини-статы
+            updateMiniStatsDisplay();
+        }
+
+        // 3. Логика боя (пока только получение урона)
+        function takeDamage(amount, type = 'physical') {
+            if (Player.currentHP <= 0) {
+                console.log("Персонаж мертв!");
+                return;
+            }
+
+            let finalDamage = amount;
+            
+            if (type === 'physical') {
+                finalDamage = Math.max(1, amount - Player.armor);
+                console.log(`[БОЙ] Получен физический урон: ${amount}. Броня (${Player.armor}) снизила до ${finalDamage}`);
+            } else if (type === 'magic') {
+                const reduction = amount * (Player.magicResistPercent / 100);
+                finalDamage = Math.max(1, amount - reduction);
+                console.log(`[БОЙ] Получен магический урон: ${amount}. Сопротивление (${Player.magicResistPercent}%) снизило до ${finalDamage.toFixed(0)}`);
+            }
+
+            Player.currentHP -= finalDamage;
+            
+            if (Player.currentHP <= 0) {
+                Player.currentHP = 0;
+                // Вьюпорт для сообщения о смерти
+                const viewport = document.getElementById('game-viewport');
+                if (viewport) {
+                     viewport.innerHTML = `
+                        <p class="text-4xl font-extrabold text-red-500 text-center mt-6 p-4 bg-red-900/50 rounded-xl">
+                            ВЫ УМЕРЛИ!
+                        </p>
+                        <p class="text-gray-400 text-center mt-4">Ваш прогресс обнулен. Возврат в меню через 4 секунды...</p>
+                    `;
+                }
+
+                console.log("Игра окончена.");
+                document.getElementById('btn-attack').disabled = true;
+                
+                setTimeout(() => {
+                     // Сброс характеристик для Roguelike-механики
+                     Player.currentHP = Player.maxHP; 
+                     document.getElementById('btn-attack').disabled = false;
+                     renderScreen('menu');
+                }, 4000); 
+            }
+
+            updateStatsDisplay();
+        }
+        
+        // ФУНКЦИИ МОДАЛЬНОГО ОКНА (Detailed Stats Modal)
+        window.openDetailedStatsModal = function() {
+            const modal = document.getElementById('detailed-stats-modal');
+            const content = document.getElementById('detailed-stats-content');
+            
+            // Закрываем любые активные всплывающие описания при открытии главного модала
+            closeActivePopup(); 
+
+            // Заполнение контентом
+            content.innerHTML = generateDetailedStatsContent();
+            
+            // Показ модального окна
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.remove('opacity-0'), 10);
+        }
+
+        window.closeDetailedStatsModal = function(event) {
+             // Проверяем, был ли клик по самому оверлею, а не по содержимому
+             if (event && event.target.id !== 'detailed-stats-modal') return;
+
+            const modal = document.getElementById('detailed-stats-modal');
+            
+            // Также закрываем всплывающее описание
+            closeActivePopup();
+
+            modal.classList.add('opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 500); 
+        }
+
+        // 4. Логика всплывающего описания характеристик (Stat Description Pop-up)
+        
+        let activeDescriptionPopup = null;
+
+        // Закрывает активное всплывающее окно описания
+        function closeActivePopup() {
+            if (activeDescriptionPopup) {
+                activeDescriptionPopup.remove();
+                activeDescriptionPopup = null;
+            }
+        }
+        
+        // Открывает/закрывает всплывающее окно описания характеристики
+        window.openStatDescription = function(statKey, event) {
+            // 1. Предотвращаем всплытие
+            event.stopPropagation();
+            
+            // 2. Логика переключения (Toggle): Если кликнули на ту же кнопку, просто закрываем
+            if (activeDescriptionPopup && activeDescriptionPopup.dataset.statKey === statKey) {
+                closeActivePopup();
+                return;
+            }
+
+            // 3. Закрываем любое другое существующее всплывающее окно
+            closeActivePopup();
+
+            const button = event.currentTarget;
+            const description = statDescriptions[statKey] || "Описание недоступно.";
+
+            // 4. Создаем элемент всплывающего окна
+            const popup = document.createElement('div');
+            popup.id = 'stat-description-popup';
+            popup.dataset.statKey = statKey; // Храним ключ для проверки
+            
+            // Увеличена max-w до 300px
+            popup.className = 'absolute z-[60] p-3 bg-gray-900 text-gray-200 rounded-lg shadow-2xl border border-gray-600 max-w-[300px] text-xs transition duration-200 opacity-0';
+            popup.innerHTML = description;
+            
+            // 5. Добавляем в DOM и позиционируем
+            document.body.appendChild(popup);
+            
+            // Получаем позицию кнопки относительно вьюпорта
+            const rect = button.getBoundingClientRect();
+            
+            // Позиционируем по вертикали
+            popup.style.position = 'fixed';
+            popup.style.top = `${rect.top - 5}px`;
+
+            // 6. Расчет позиции СЛЕВА от кнопки
+            let leftPos = rect.left - popup.offsetWidth - 10; // 10px отступ от кнопки
+
+            // Проверка, чтобы поп-ап не выходил за левый край экрана (5px отступ)
+            if (leftPos < 5) {
+                 // Если выходит, размещаем его СПРАВА от кнопки (fallback)
+                 leftPos = rect.right + 10;
+                 // Проверка на выход за правый край
+                 if (leftPos + popup.offsetWidth > window.innerWidth - 5) {
+                    leftPos = 5; // Прилипаем к левому краю, если не помещается нигде
+                 }
+            }
+
+            popup.style.left = `${leftPos}px`;
+            
+            activeDescriptionPopup = popup;
+            // Делаем видимым после позиционирования
+            setTimeout(() => popup.classList.remove('opacity-0'), 10);
+        };
+        
+        // 5. Управление экранами (ключевой новый функционал)
+        function renderScreen(screenName) {
+            gameState = screenName;
+            const mainMenu = document.getElementById('main-menu');
+            const statsScreen = document.getElementById('stats-screen');
+
+            // Скрываем все
+            mainMenu.classList.add('hidden', 'opacity-0');
+            statsScreen.classList.add('hidden', 'opacity-0');
+            
+            // Показываем нужный экран с небольшим таймаутом для плавности
+            setTimeout(() => {
+                if (screenName === 'menu') {
+                    mainMenu.classList.remove('hidden');
+                    setTimeout(() => mainMenu.classList.remove('opacity-0'), 10);
+                } else if (screenName === 'stats') {
+                    statsScreen.classList.remove('hidden');
+                    updateStatsDisplay(); // Обновляем данные перед показом
+                    setTimeout(() => statsScreen.classList.remove('opacity-0'), 10);
+                }
+            }, 500); // Задержка для анимации перехода
+        }
+        
+        // 6. Инициализация и слушатели событий
+        document.addEventListener('DOMContentLoaded', () => {
+            initFirebase();
+            
+            // Инициализация отображения: начинаем с меню
+            renderScreen('menu'); 
+
+            // Слушатели кнопок меню
+            document.getElementById('btn-new-game').addEventListener('click', () => {
+                // При запуске новой игры сбрасываем HP на максимум
+                Player.currentHP = Player.maxHP; 
+                document.getElementById('btn-attack').disabled = false;
+                renderScreen('stats'); 
+            });
+            
+            document.getElementById('btn-back-to-menu').addEventListener('click', () => {
+                renderScreen('menu'); 
+            });
+
+            // Слушатели кнопок панели управления
+            
+            // Кнопка АТАКА (пока тестирует логику получения урона)
+            document.getElementById('btn-attack').addEventListener('click', () => {
+                const randomDamage = Math.floor(Math.random() * 20) + 10;
+                const damageType = Math.random() < 0.5 ? 'physical' : 'magic';
+                takeDamage(randomDamage, damageType);
+            });
+            
+            // Кнопка Инвентарь (заглушка)
+            document.getElementById('btn-inventory').addEventListener('click', () => {
+                console.log('Инвентарь: скоро здесь будет список ваших предметов!');
+            });
+            
+            // Кнопка "Подробнее" (Теперь открывает модальное окно)
+            document.getElementById('btn-detailed-stats').addEventListener('click', () => {
+                openDetailedStatsModal();
+            });
+
+            // Слушатель для кнопки закрытия модального окна
+            document.getElementById('btn-close-stats-modal').addEventListener('click', () => {
+                 // Передаем null, чтобы функция closeStatsModal знала, что клик был по кнопке
+                 closeDetailedStatsModal(null); 
+            });
+            
+            // Закрытие модального окна по клавише Esc (опционально)
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !document.getElementById('detailed-stats-modal').classList.contains('hidden')) {
+                    closeDetailedStatsModal(null);
+                }
+            });
+            
+            // *** ГЛОБАЛЬНЫЙ СЛУШАТЕЛЬ ДЛЯ ЗАКРЫТИЯ ОПИСАНИЯ ПО КЛИКУ В ЛЮБОМ МЕСТЕ УДАЛЕН ***
+            
+        });
+        
+    </script>
+</body>
+</html>
